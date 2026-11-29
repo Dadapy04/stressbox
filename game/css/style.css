@@ -1,0 +1,18 @@
+/* STRESSBOX — page shell. The game is drawn on one canvas; CSS only frames it. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: #070b14; overflow: hidden; }
+body { font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+#stage {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 0%, #0b1220 0%, #070b14 70%);
+}
+#game { display: block; background: #0b1220; box-shadow: 0 0 0 1px #1c2b47, 0 18px 60px rgba(0,0,0,.55); }
+#savebar {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: #101a2b; border: 1px solid #2b3d5c; padding: 12px; z-index: 10;
+}
+#savebox { display: block; background: #0b1220; color: #e8eef8; border: 1px solid #2b3d5c;
+  font: 12px ui-monospace, "SF Mono", Menlo, monospace; padding: 8px; }
+#saveclose { margin-top: 8px; padding: 6px 14px; background: #ffb347; color: #111; border: 0;
+  font: 700 12px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
