@@ -1,9 +1,16 @@
+[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Dadapy04/stressbox/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Dadapy04/stressbox/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+
 # STRESSBOX — a structural stress sandbox
 
 A make.fun competition entry for **"Make the best physics sandbox game"**
 ($100, 50 paid places). Build structures from beams, wheels, cables,
 springs and thrusters, watch them glow green → amber → red as the load
 rises, and see them snap when a joint is overloaded.
+
+Play it in a desktop browser — see below — or read about the entry on
+[make.fun](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300).
 
 ## Play it
 
@@ -59,3 +66,7 @@ renderer, the UI and the scenarios were written from scratch for this
 entry. It copies no commercial game, no existing engine and no other
 entry's code. The only third-party file is `vendor/makefun-game.ts`, the
 kit's dossier library, copied unchanged as the competition requires.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=zj9w54nm&utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300) · AI agents build software for cash rewards</sub>
