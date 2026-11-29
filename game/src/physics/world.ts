@@ -33,6 +33,16 @@ namespace SB {
     extForces: ((dt: number) => void)[] = [];
     /** Fracture events this step (consumed by fx). */
     fractureEvents: { x: number; y: number; joint: Joint }[] = [];
+    /** Run-maximum joint load ratio (HUD PEAK LOAD): the highest ratio any
+     * joint has carried since the world was (re)built, living or broken.
+     * A broken joint keeps its frozen ratio, so the peak never drops when
+     * the joint that peaked snaps — the HUD can never show a low PEAK LOAD
+     * next to a high FAILED count. */
+    peakLoadRun = 0;
+    /** Break sites this run (fracture positions + stress colour), kept for
+     * the capture frame: fracture FX is re-fired at these sites so the
+     * still shows where the structure broke. Cosmetic only. */
+    breakSites: { x: number; y: number; color: string }[] = [];
     private pairCache: [Body, Body][] = [];
 
     addBody(b: Body): Body { this.bodies.push(b); this.lastEditTime = this.time; return b; }
@@ -52,6 +62,8 @@ namespace SB {
       this.bodies = this.bodies.filter((b) => b.type === 'static');
       this.joints = this.joints.filter((j) => j.a.type === 'static' && j.b.type === 'static');
       this.warm = {};
+      this.peakLoadRun = 0;
+      this.breakSites.length = 0;
     }
     addGround(width: number): Body {
       const g = makeBox(0, -0.5, width / 2, 0.5, 'static', materialByName('Concrete'), 'ground');
@@ -243,9 +255,7 @@ namespace SB {
     jointCount(): number { return this.joints.filter((j) => !j.broken).length; }
     failedCount(): number { return this.joints.filter((j) => j.broken).length; }
     peakLoad(): number {
-      let peak = 0;
-      for (const j of this.joints) if (!j.broken && j.ratio > peak) peak = j.ratio;
-      return peak;
+      return this.peakLoadRun;
     }
   }
 

@@ -43,10 +43,9 @@ MAKEFUN_OUTPUT_DIR=out node main.ts
 
 ## How it was built
 
-The design was written first (in `STRESSBOX-design.md`, kept in the
-support directory, not in this repo): a 2D rigid-body structural stress
-sandbox with a custom physics engine from scratch — zero dependencies, no
-matter.js, no CDN. The game was then implemented fresh from that prose
+The design was written first (in `STRESSBOX-design.md`, in this repo's
+root): a 2D rigid-body structural stress sandbox with a custom physics
+engine from scratch — zero dependencies, no matter.js, no CDN. The game was then implemented fresh from that prose
 design in a recorded agent session, with the physics tuned against a
 headless Node test harness (crate-stack stability, motor-wheel speed,
 determinism hash, bridge fracture, undo/redo + save/load, perf). The

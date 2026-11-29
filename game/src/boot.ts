@@ -37,6 +37,12 @@ namespace SB {
       simMs = performance.now() - t0;
       lastContacts = world.contactCount;
       Fx.update(dt);
+      // Ghost trails: record during stepping, not only at render. The
+      // deterministic capture frame is a single render after fast-forward,
+      // so without this fast bodies (the buggy's jump arc) show no trail
+      // at all. The 0.033 s throttle inside recordTrail keeps the density
+      // identical to live play; physics and rng are untouched.
+      for (const b of world.bodies) Fx.recordTrail(b, world.time);
       editor.update(dt);
       // Fracture events -> dust puffs at the break.
       for (const ev of world.fractureEvents) Fx.dust(ev.x, ev.y, 6);
@@ -54,6 +60,22 @@ namespace SB {
     const ticks = Math.round(capture.t * 120);
     loop.runTicks(ticks);
     loop.paused = true;
+    // SIM is a wall-clock measurement (0.0/0.7/1.8 ms depending on load),
+    // which would make the still differ on every load. In shot mode print
+    // a constant instead — the frame is then identical on every load.
+    simMs = 0;
+    // Fracture FX: flashes (1.2 s life) and chips (0.15–0.5 s) fired during
+    // the run have expired by capture time, so the still used to show no FX
+    // at all despite FAILED > 0. Re-fire fresh FX at the recorded break
+    // sites — the breaks really happened there; this only makes them
+    // visible in the still. Physics is untouched (FX is cosmetic, the sim
+    // is already paused, and rng is seeded so the result is deterministic).
+    for (const s of world.breakSites.slice(-24)) {
+      Fx.flash(s.x, s.y);
+      Fx.burst(s.x, s.y, 4, s.color);
+      Fx.dust(s.x, s.y, 6);
+    }
+    if (meta.paletteOpen) editor.activeTool = 'parts';
     if (meta.preview) {
       editor.setPreview({ a: meta.preview.a, b: meta.preview.b, snapped: [meta.preview.a, meta.preview.b] });
       const screen = editor.cam.worldToScreen(meta.preview.b);

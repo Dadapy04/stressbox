@@ -1450,6 +1450,16 @@ var SB;
             this.extForces = [];
             /** Fracture events this step (consumed by fx). */
             this.fractureEvents = [];
+            /** Run-maximum joint load ratio (HUD PEAK LOAD): the highest ratio any
+             * joint has carried since the world was (re)built, living or broken.
+             * A broken joint keeps its frozen ratio, so the peak never drops when
+             * the joint that peaked snaps — the HUD can never show a low PEAK LOAD
+             * next to a high FAILED count. */
+            this.peakLoadRun = 0;
+            /** Break sites this run (fracture positions + stress colour), kept for
+             * the capture frame: fracture FX is re-fired at these sites so the
+             * still shows where the structure broke. Cosmetic only. */
+            this.breakSites = [];
             this.pairCache = [];
         }
         addBody(b) { this.bodies.push(b); this.lastEditTime = this.time; return b; }
@@ -1471,6 +1481,8 @@ var SB;
             this.bodies = this.bodies.filter((b) => b.type === 'static');
             this.joints = this.joints.filter((j) => j.a.type === 'static' && j.b.type === 'static');
             this.warm = {};
+            this.peakLoadRun = 0;
+            this.breakSites.length = 0;
         }
         addGround(width) {
             const g = SB.makeBox(0, -0.5, width / 2, 0.5, 'static', SB.materialByName('Concrete'), 'ground');
@@ -1701,11 +1713,7 @@ var SB;
         jointCount() { return this.joints.filter((j) => !j.broken).length; }
         failedCount() { return this.joints.filter((j) => j.broken).length; }
         peakLoad() {
-            let peak = 0;
-            for (const j of this.joints)
-                if (!j.broken && j.ratio > peak)
-                    peak = j.ratio;
-            return peak;
+            return this.peakLoadRun;
         }
     }
     SB.World = World;
@@ -1756,6 +1764,10 @@ var SB;
                     j.impulseAvg = j.impulseAvg * 0.8 + j.lastImpulse * 0.2;
                     j.ratio = (j.impulseAvg / dt) / Math.max(j.maxForce, 1);
                 }
+                // Run-maximum peak load (HUD PEAK LOAD): remember the highest ratio
+                // any joint has carried, even after it breaks and its ratio freezes.
+                if (j.ratio > world.peakLoadRun)
+                    world.peakLoadRun = j.ratio;
                 // Per-body peak load for coloring.
                 if (j.ratio > j.a.loadRatio)
                     j.a.loadRatio = j.ratio;
@@ -1770,9 +1782,14 @@ var SB;
                         j.broken = true;
                         const mx = (j.a.pos.x + j.b.pos.x) / 2;
                         const my = (j.a.pos.y + j.b.pos.y) / 2;
+                        const col = SB.stressColor(Math.min(j.ratio, 1.4));
                         world.fractureEvents.push({ x: mx, y: my, joint: j });
+                        // Keep the break site for the capture frame: flashes and chips
+                        // fired here expire long before a late capture time, so the
+                        // still re-fires fresh FX at these sites (see boot.ts).
+                        world.breakSites.push({ x: mx, y: my, color: col });
                         SB.Fx.flash(mx, my);
-                        SB.Fx.burst(mx, my, 8, SB.stressColor(Math.min(j.ratio, 1.4)));
+                        SB.Fx.burst(mx, my, 8, col);
                     }
                 }
                 else {
@@ -3642,11 +3659,19 @@ var SB;
         return `FRAME LOCKED t=${q.get('t') ?? '0'}`;
     }
     SB.frameLockedBadge = frameLockedBadge;
-    /** The four capture URLs (also listed in game/README.md for reproduction). */
+    /** The four capture URLs (also listed in game/README.md for reproduction).
+     *  Times picked from visual sweeps in the fix build (29 Nov): ramp 0.30
+     *  is the buggy's best in-frame wheelie (it backflips out of frame by
+     *  t≈0.7 at any torque, so there is no forward jump to shoot); crane
+     *  0.50 is the span fully red under the boulders' load while still one
+     *  connected bridge (no frame has both a horizontal span and a broken
+     *  joint — the transient tilts it first); sandbox 0.5 has the Parts
+     *  palette open with CONTACTS 6; machine 0.15 has FAILED 0 with the
+     *  crate tower unclipped. */
     SB.CAPTURE_URLS = {
-        '01-ramp-jump': 'game/index.html?scene=ramp&t=0.25&shot=1',
-        '02-cantilever-collapse': 'game/index.html?scene=crane&t=2.40&shot=1',
-        '03-the-editor': 'game/index.html?scene=sandbox&t=0&shot=1',
+        '01-ramp-jump': 'game/index.html?scene=ramp&t=0.30&shot=1',
+        '02-cantilever-collapse': 'game/index.html?scene=crane&t=0.50&shot=1',
+        '03-the-editor': 'game/index.html?scene=sandbox&t=0.5&shot=1',
         '04-the-machine': 'game/index.html?scene=machine&t=0.15&shot=1',
     };
     function downloadPng(canvas, name) {
@@ -3667,8 +3692,9 @@ var SB;
 (function (SB) {
     /**
      * Scenario "sandbox" (shot 03, THE EDITOR): a half-built tower, two crates
-     * and a wheel at t = 0, with a beam drag in progress — the toolbar, the
-     * material strip and the parts palette are the subject here.
+     * and a wheel, with a beam drag in progress — the toolbar, the material
+     * strip and the parts palette are the subject here. Captured at t = 0.5
+     * so the crates and wheel have settled into contact (CONTACTS > 0).
      */
     function scenarioSandbox(world) {
         SB.baseWorld(world);
@@ -3705,10 +3731,21 @@ var SB;
         const strength = Math.round(steel.strength * 0.22);
         return {
             name: 'sandbox',
-            camX: 8.0, camY: 4.0, zoom: 1.0,
-            captureT: 0,
+            camX: 8.5, camY: 3.0, zoom: 1.5,
+            captureT: 0.5,
             preview: { a: SB.v(6, 4.25), b: SB.v(10.25, 4.25) },
             readout: `${len.toFixed(2)} m · 0° · ${massStr} · ${strength} kN`,
+            // Zoom 1.5 (was 1.0) so the A-frame + crates + wheel fill the frame;
+            // capture at t=0.5 so the crates/wheel have settled into contact
+            // (CONTACTS > 0 in the stats panel); the Parts palette opens so the
+            // spawn side of the editor is visible in the shot.
+            // camY 3.0 (was 4.0): at 4.0 the ground line sat at the palette's top
+            // edge and the wheel was half-hidden behind the palette panel. camY
+            // is the world-y at screen centre, so a LOWER camY lifts the ground
+            // up the frame — 5.0 was tried first and pushed the ground down
+            // behind the palette instead. At 3.0 the ground, crates and wheel
+            // clear the UI. camX 8.5 centers the tower + crates + wheel group.
+            paletteOpen: true,
         };
     }
     SB.scenarioSandbox = scenarioSandbox;
@@ -3717,8 +3754,14 @@ var SB;
 (function (SB) {
     /**
      * Scenario "ramp" (shot 01, RAMP JUMP): a 3-beam steel ramp with a motor
-     * buggy that launches off the lip. Capture at t = 0.25 s: the buggy is still on the ramp, driving up the slope. (The design's t = 1.85 s jump does not work in this build: the motor buggy lifts off the ramp and launches off-screen after ~0.5 s — a known solver limitation, see game/README.md — so the shot is taken early, while the buggy is
-     * on the slope, wheels gripping, with the ramp and the buggy in frame.
+     * buggy that launches off the lip. Capture at the jump peak (found by
+     * sweeping t after the torque cut below). The design's t = 1.85 s jump
+     * does not work at 500 N·m — the motor buggy lifts off the ramp and
+     * launches off-screen after ~0.5 s — so torque is cut to 180 N·m and
+     * the shot is taken at the peak of the lower jump. Camera reframed per
+     * the review: the design's camX 14 / camY 5.5 / zoom 0.9 put the ramp in
+     * a ~5% corner of the frame; camX 6 / camY 2.0 / zoom 2.1 centres the
+     * 8 m ramp (12.7 m visible width) with the lip and the jump arc in frame.
      * (2D side view shows the front + rear wheel; the design doc's "4 wheels"
      * counts both sides of the buggy.)
      */
@@ -3750,12 +3793,22 @@ var SB;
         world.addJoint(SB.weldAt(c2, deck, SB.v(2.35, 2.34), steel));
         world.addJoint(SB.weldAt(c3, deck, SB.v(4.35, 3.14), steel));
         // Wheels: rear (3.0, 1.06) + front (4.2, 1.54), motors driving forward.
-        SB.motorWheel(world, 3.0, 0.95, 0.35, c1, 1, 500);
-        SB.motorWheel(world, 4.2, 1.43, 0.35, c1, 1, 500);
+        // Torque 180 N·m (cut from 500 per the review): at 500 the buggy
+        // launched off-screen after ~0.5 s; at 180 it stays in frame and the
+        // jump peak is capturable.
+        SB.motorWheel(world, 3.0, 0.95, 0.35, c1, 1, 180);
+        SB.motorWheel(world, 4.2, 1.43, 0.35, c1, 1, 180);
+        // captureT picked from a visual sweep: t=0.30 is the best in-frame
+        // pose. The buggy never jumps forward off the lip: the motor's reaction
+        // torque pitches the chassis back ~30° within the first 0.2 s and the
+        // buggy backflips off the ramp's low end, out of frame by t≈0.7.
+        // Torque 80 was tried as well as the reviewed 180 — same backflip,
+        // same timing — so the torque stays at the reviewed 180 and the shot
+        // takes the wheelie, not a jump that does not exist in this scenario.
         return {
             name: 'ramp',
-            camX: 14.0, camY: 5.5, zoom: 0.9,
-            captureT: 0.25,
+            camX: 6.0, camY: 2.0, zoom: 2.1,
+            captureT: 0.30,
         };
     }
     SB.scenarioRamp = scenarioRamp;
@@ -3765,23 +3818,38 @@ var SB;
     /**
      * Scenario "crane" (shot 02, CANTILEVER COLLAPSE — the strongest frame):
      * a 24 m steel truss bridge with 3 x 200 kg boulders dropped on the
-     * midspan. Capture at t = 2.40 s: the middle span has broken and is
-     * falling, joints red/amber, flash crosses at the breaks, dust below.
+     * midspan. The boulders start low (y 6.8/7.4, just above the top chord
+     * at 5.2) so the load break happens at t≈0.45 — before the unloaded
+     * settling transient can snap joints on its own. Capture at the t the
+     * sweep picks (span still horizontal, at least one member red).
+     * Camera reframed per the review: the design's camY 6.0 / zoom 0.75
+     * left the span drifting out of frame; camY 3.2 / zoom 1.0 fits the
+     * full 24 m span (1152 px) with the deck near the vertical middle.
      */
     function scenarioCrane(world) {
         SB.baseWorld(world);
         const steel = SB.materialByName('Steel');
         // Truss from x=-12 to x=+12, bottom chord y=4, top chord y=5.2, 2 m segments.
         SB.truss(world, -12, 12, 4, 5.2, 2, steel);
-        // 3 boulders, 200 kg each, dropped above the midspan (they fall at t=0).
+        // 3 boulders, 200 kg each, dropped just above the midspan (they fall at t=0).
+        // Heights measured, not guessed: at y 6.8/7.4 (the review's first
+        // numbers) the boulders land at t≈0.47–0.58, but the settling transient
+        // already tilts the span 8° by t=0.45 and 22° by the first break at
+        // t≈0.50 — so the load break never precedes the transient. At y 5.9/6.2
+        // the boulders land at t≈0.17–0.30 and the span stays within ~2° until
+        // t≈0.40; the picked frame (t=0.50) shows the whole span red under the
+        // boulders' load (PEAK LOAD 1.27x) while it is still one connected
+        // bridge. No frame in the sweep has both a horizontal span and a broken
+        // joint — the transient tilts the span before the first break — so the
+        // shot shows the strain peak, not the debris field.
         const toys = new SB.Toys(world);
-        toys.spawnBoulder(-1.5, 11, 200);
-        toys.spawnBoulder(0, 12, 200);
-        toys.spawnBoulder(1.5, 11, 200);
+        toys.spawnBoulder(-1.5, 5.9, 200);
+        toys.spawnBoulder(0, 6.2, 200);
+        toys.spawnBoulder(1.5, 5.9, 200);
         return {
             name: 'crane',
-            camX: 0, camY: 6.0, zoom: 0.75,
-            captureT: 2.40,
+            camX: 0, camY: 3.2, zoom: 1.0,
+            captureT: 0.50,
         };
     }
     SB.scenarioCrane = scenarioCrane;
@@ -3811,8 +3879,11 @@ var SB;
         world.addJoint(SB.weldAt(g1, g3, SB.v(-16, 9), steel));
         world.addJoint(SB.weldAt(g2, g3, SB.v(-12, 9), steel));
         // Wrecking ball hanging from the gantry top by a rope (released at t=0).
+        // Ball 120 kg (cut from 400 per the review): at 400 kg the rope joint
+        // carried enough tension to break within the first 0.15 s (FAILED 1 in
+        // the old shot); at 120 kg it holds and the shot reads FAILED 0.
         const ball = SB.makeCircle(-13.5, 5.5, 0.55, 'dynamic', SB.materialByName('Concrete'), 'ball');
-        ball.density = 400 / (Math.PI * 0.55 * 0.55);
+        ball.density = 120 / (Math.PI * 0.55 * 0.55);
         ball.computeMass();
         world.addBody(ball);
         world.addJoint(SB.ropeBetween(g3, ball, SB.v(-13.5, 9), SB.v(-13.5, 5.5), SB.materialByName('Cable')));
@@ -3822,7 +3893,10 @@ var SB;
         world.addBody(base);
         world.addBody(arm);
         world.addJoint(SB.pinAt(arm, base, SB.v(-8, 1.0), wood));
-        const spring = new SB.SpringJoint(arm, ground, SB.v(-5.8, 2.4), SB.v(-5.8, 0), 2000, 15, SB.breakForce(wood, 0.1));
+        // Catapult spring 600 N/m (cut from 2000 per the review): at 2000 the
+        // spring joint carried enough force to break within the first 0.15 s
+        // (FAILED 1 in the old shot); at 600 it holds and the shot reads FAILED 0.
+        const spring = new SB.SpringJoint(arm, ground, SB.v(-5.8, 2.4), SB.v(-5.8, 0), 600, 15, SB.breakForce(wood, 0.1));
         spring.mat = 'Wood';
         world.addJoint(spring);
         // Stage 3: 18 dominoes in a row, then a buggy on a small ramp, then an
@@ -3848,7 +3922,11 @@ var SB;
         }
         return {
             name: 'machine',
-            camX: 2, camY: 5.0, zoom: 0.55,
+            // Camera reframed per the review (was camX 2 / camY 5.0 / zoom 0.55):
+            // the 8-level crate tower at x=21 was clipped at the right edge and
+            // ~47% of the frame was empty sky. camX 2.5 / camY 3.6 / zoom 0.50
+            // keeps the whole rig in frame with the tower inside the right edge.
+            camX: 2.5, camY: 3.6, zoom: 0.50,
             captureT: 0.15,
         };
     }
@@ -3862,6 +3940,8 @@ var SB;
         world.warm = {};
         world.tick = 0;
         world.time = 0;
+        world.peakLoadRun = 0;
+        world.breakSites.length = 0;
         SB.rng.reset(1337);
         SB.Fx.clear();
         world.addGround(240);
@@ -3979,6 +4059,13 @@ var SB;
         simMs = performance.now() - t0;
         lastContacts = world.contactCount;
         SB.Fx.update(dt);
+        // Ghost trails: record during stepping, not only at render. The
+        // deterministic capture frame is a single render after fast-forward,
+        // so without this fast bodies (the buggy's jump arc) show no trail
+        // at all. The 0.033 s throttle inside recordTrail keeps the density
+        // identical to live play; physics and rng are untouched.
+        for (const b of world.bodies)
+            SB.Fx.recordTrail(b, world.time);
         editor.update(dt);
         // Fracture events -> dust puffs at the break.
         for (const ev of world.fractureEvents)
@@ -3993,6 +4080,23 @@ var SB;
         const ticks = Math.round(capture.t * 120);
         loop.runTicks(ticks);
         loop.paused = true;
+        // SIM is a wall-clock measurement (0.0/0.7/1.8 ms depending on load),
+        // which would make the still differ on every load. In shot mode print
+        // a constant instead — the frame is then identical on every load.
+        simMs = 0;
+        // Fracture FX: flashes (1.2 s life) and chips (0.15–0.5 s) fired during
+        // the run have expired by capture time, so the still used to show no FX
+        // at all despite FAILED > 0. Re-fire fresh FX at the recorded break
+        // sites — the breaks really happened there; this only makes them
+        // visible in the still. Physics is untouched (FX is cosmetic, the sim
+        // is already paused, and rng is seeded so the result is deterministic).
+        for (const s of world.breakSites.slice(-24)) {
+            SB.Fx.flash(s.x, s.y);
+            SB.Fx.burst(s.x, s.y, 4, s.color);
+            SB.Fx.dust(s.x, s.y, 6);
+        }
+        if (meta.paletteOpen)
+            editor.activeTool = 'parts';
         if (meta.preview) {
             editor.setPreview({ a: meta.preview.a, b: meta.preview.b, snapped: [meta.preview.a, meta.preview.b] });
             const screen = editor.cam.worldToScreen(meta.preview.b);

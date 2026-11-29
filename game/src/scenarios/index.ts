@@ -7,6 +7,8 @@ namespace SB {
     /** Beam drag shown in progress for the editor shot (sandbox). */
     preview?: { a: Vec2; b: Vec2 };
     readout?: string;
+    /** Open the Parts palette when the scenario loads (editor shot). */
+    paletteOpen?: boolean;
   }
   export function baseWorld(world: World): void {
     world.bodies.length = 0;
@@ -14,6 +16,8 @@ namespace SB {
     world.warm = {};
     world.tick = 0;
     world.time = 0;
+    world.peakLoadRun = 0;
+    world.breakSites.length = 0;
     rng.reset(1337);
     Fx.clear();
     world.addGround(240);

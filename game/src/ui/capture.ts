@@ -31,11 +31,19 @@ namespace SB {
     if (q.get('shot') !== '1') return null;
     return `FRAME LOCKED t=${q.get('t') ?? '0'}`;
   }
-  /** The four capture URLs (also listed in game/README.md for reproduction). */
+  /** The four capture URLs (also listed in game/README.md for reproduction).
+   *  Times picked from visual sweeps in the fix build (29 Nov): ramp 0.30
+   *  is the buggy's best in-frame wheelie (it backflips out of frame by
+   *  t≈0.7 at any torque, so there is no forward jump to shoot); crane
+   *  0.50 is the span fully red under the boulders' load while still one
+   *  connected bridge (no frame has both a horizontal span and a broken
+   *  joint — the transient tilts it first); sandbox 0.5 has the Parts
+   *  palette open with CONTACTS 6; machine 0.15 has FAILED 0 with the
+   *  crate tower unclipped. */
   export const CAPTURE_URLS: Record<string, string> = {
-    '01-ramp-jump': 'game/index.html?scene=ramp&t=0.25&shot=1',
-    '02-cantilever-collapse': 'game/index.html?scene=crane&t=2.40&shot=1',
-    '03-the-editor': 'game/index.html?scene=sandbox&t=0&shot=1',
+    '01-ramp-jump': 'game/index.html?scene=ramp&t=0.30&shot=1',
+    '02-cantilever-collapse': 'game/index.html?scene=crane&t=0.50&shot=1',
+    '03-the-editor': 'game/index.html?scene=sandbox&t=0.5&shot=1',
     '04-the-machine': 'game/index.html?scene=machine&t=0.15&shot=1',
   };
   export function downloadPng(canvas: HTMLCanvasElement, name: string): void {

@@ -21,8 +21,11 @@ namespace SB {
     world.addJoint(weldAt(g1, g3, v(-16, 9), steel));
     world.addJoint(weldAt(g2, g3, v(-12, 9), steel));
     // Wrecking ball hanging from the gantry top by a rope (released at t=0).
+    // Ball 120 kg (cut from 400 per the review): at 400 kg the rope joint
+    // carried enough tension to break within the first 0.15 s (FAILED 1 in
+    // the old shot); at 120 kg it holds and the shot reads FAILED 0.
     const ball = makeCircle(-13.5, 5.5, 0.55, 'dynamic', materialByName('Concrete'), 'ball');
-    ball.density = 400 / (Math.PI * 0.55 * 0.55);
+    ball.density = 120 / (Math.PI * 0.55 * 0.55);
     ball.computeMass();
     world.addBody(ball);
     world.addJoint(ropeBetween(g3, ball, v(-13.5, 9), v(-13.5, 5.5), materialByName('Cable')));
@@ -31,7 +34,10 @@ namespace SB {
     const arm = makeBeam(v(-9.2, 1.0), v(-5.8, 2.4), 0.18, wood);
     world.addBody(base); world.addBody(arm);
     world.addJoint(pinAt(arm, base, v(-8, 1.0), wood));
-    const spring = new SpringJoint(arm, ground, v(-5.8, 2.4), v(-5.8, 0), 2000, 15, breakForce(wood, 0.1));
+    // Catapult spring 600 N/m (cut from 2000 per the review): at 2000 the
+    // spring joint carried enough force to break within the first 0.15 s
+    // (FAILED 1 in the old shot); at 600 it holds and the shot reads FAILED 0.
+    const spring = new SpringJoint(arm, ground, v(-5.8, 2.4), v(-5.8, 0), 600, 15, breakForce(wood, 0.1));
     spring.mat = 'Wood';
     world.addJoint(spring);
     // Stage 3: 18 dominoes in a row, then a buggy on a small ramp, then an
@@ -56,7 +62,11 @@ namespace SB {
     }
     return {
       name: 'machine',
-      camX: 2, camY: 5.0, zoom: 0.55,
+      // Camera reframed per the review (was camX 2 / camY 5.0 / zoom 0.55):
+      // the 8-level crate tower at x=21 was clipped at the right edge and
+      // ~47% of the frame was empty sky. camX 2.5 / camY 3.6 / zoom 0.50
+      // keeps the whole rig in frame with the tower inside the right edge.
+      camX: 2.5, camY: 3.6, zoom: 0.50,
       captureT: 0.15,
     };
   }

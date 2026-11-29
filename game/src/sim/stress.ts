@@ -18,6 +18,9 @@ namespace SB {
           j.impulseAvg = j.impulseAvg * 0.8 + j.lastImpulse * 0.2;
           j.ratio = (j.impulseAvg / dt) / Math.max(j.maxForce, 1);
         }
+        // Run-maximum peak load (HUD PEAK LOAD): remember the highest ratio
+        // any joint has carried, even after it breaks and its ratio freezes.
+        if (j.ratio > world.peakLoadRun) world.peakLoadRun = j.ratio;
         // Per-body peak load for coloring.
         if (j.ratio > j.a.loadRatio) j.a.loadRatio = j.ratio;
         if (j.ratio > j.b.loadRatio) j.b.loadRatio = j.ratio;
@@ -30,9 +33,14 @@ namespace SB {
             j.broken = true;
             const mx = (j.a.pos.x + j.b.pos.x) / 2;
             const my = (j.a.pos.y + j.b.pos.y) / 2;
+            const col = stressColor(Math.min(j.ratio, 1.4));
             world.fractureEvents.push({ x: mx, y: my, joint: j });
+            // Keep the break site for the capture frame: flashes and chips
+            // fired here expire long before a late capture time, so the
+            // still re-fires fresh FX at these sites (see boot.ts).
+            world.breakSites.push({ x: mx, y: my, color: col });
             Fx.flash(mx, my);
-            Fx.burst(mx, my, 8, stressColor(Math.min(j.ratio, 1.4)));
+            Fx.burst(mx, my, 8, col);
           }
         } else {
           j.overTime = 0;

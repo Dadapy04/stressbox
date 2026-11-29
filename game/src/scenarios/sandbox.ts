@@ -1,8 +1,9 @@
 namespace SB {
   /**
    * Scenario "sandbox" (shot 03, THE EDITOR): a half-built tower, two crates
-   * and a wheel at t = 0, with a beam drag in progress — the toolbar, the
-   * material strip and the parts palette are the subject here.
+   * and a wheel, with a beam drag in progress — the toolbar, the material
+   * strip and the parts palette are the subject here. Captured at t = 0.5
+   * so the crates and wheel have settled into contact (CONTACTS > 0).
    */
   export function scenarioSandbox(world: World): ScenarioMeta {
     baseWorld(world);
@@ -36,10 +37,21 @@ namespace SB {
     const strength = Math.round(steel.strength * 0.22);
     return {
       name: 'sandbox',
-      camX: 8.0, camY: 4.0, zoom: 1.0,
-      captureT: 0,
+      camX: 8.5, camY: 3.0, zoom: 1.5,
+      captureT: 0.5,
       preview: { a: v(6, 4.25), b: v(10.25, 4.25) },
       readout: `${len.toFixed(2)} m · 0° · ${massStr} · ${strength} kN`,
+      // Zoom 1.5 (was 1.0) so the A-frame + crates + wheel fill the frame;
+      // capture at t=0.5 so the crates/wheel have settled into contact
+      // (CONTACTS > 0 in the stats panel); the Parts palette opens so the
+      // spawn side of the editor is visible in the shot.
+      // camY 3.0 (was 4.0): at 4.0 the ground line sat at the palette's top
+      // edge and the wheel was half-hidden behind the palette panel. camY
+      // is the world-y at screen centre, so a LOWER camY lifts the ground
+      // up the frame — 5.0 was tried first and pushed the ground down
+      // behind the palette instead. At 3.0 the ground, crates and wheel
+      // clear the UI. camX 8.5 centers the tower + crates + wheel group.
+      paletteOpen: true,
     };
   }
 }
